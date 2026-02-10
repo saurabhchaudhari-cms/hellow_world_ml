@@ -1,19 +1,33 @@
+import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
-import 'dart:typed_data';
-import 'package:flutter/foundation.dart'; // Added for debugPrint
 
-/// Placeholder for preprocessImage
-/// In a real application, this function would take the image file,
-/// perform necessary transformations (resizing, normalization, etc.)
-/// and convert it into a format suitable for the TFLite model.
-///
-/// [imageFile]: The XFile object representing the selected image.
-/// Returns a dynamic type that should match the expected input type of the TFLite model.
-dynamic preprocessImage(XFile imageFile) {
+Future<List<List<List<double>>>> preprocessImage(XFile imageFile) async {
   debugPrint('Preprocessing image: ${imageFile.name}');
-  // This is a minimal placeholder.
-  // Real implementation would convert XFile to something like Uint8List or Float32List
-  // that matches the model's input tensor shape and type.
-  // For example, if the model expects a 224x224 RGB image flattened into a 1D list of floats:
-  return List<double>.filled(1 * 224 * 224 * 3, 0.0);
+
+  final bytes = await imageFile.readAsBytes();
+  final image = img.decodeImage(bytes);
+
+  if (image == null) {
+    throw Exception('Could not decode image');
+  }
+
+  // Resize the image to the model's expected input size, e.g., 640x640
+  final resizedImage = img.copyResize(image, width: 640, height: 640);
+
+  // Convert the image to a format suitable for the model
+  // e.g., a 3D list of normalized pixel values
+  final imageMatrix = List.generate(
+    resizedImage.height,
+    (y) => List.generate(
+      resizedImage.width,
+      (x) {
+        final pixel = resizedImage.getPixel(x, y);
+        return [pixel.r / 255.0, pixel.g / 255.0, pixel.b / 255.0];
+      },
+    ),
+  );
+
+  return imageMatrix;
 }
+
